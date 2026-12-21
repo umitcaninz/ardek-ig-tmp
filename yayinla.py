@@ -39,12 +39,24 @@ def hikaye():
     ej = f"{klasor}/hikaye_etiketler.json"
     if os.path.exists(ej):
         veri["user_tags"] = json.dumps([{"username": u} for u in json.load(open(ej))])
-    try:
-        h = call_raise("POST", f"/{UID}/media", veri)["id"]
-    except urllib.error.HTTPError as e:
-        print("UYARI etiketli hikaye reddedildi, etiketsiz deneniyor:", e.read().decode()[:300])
-        veri.pop("user_tags", None)
-        h = call("POST", f"/{UID}/media", veri)["id"]
+    h = None
+    for _ in range(3):
+        try:
+            h = call_raise("POST", f"/{UID}/media", veri)["id"]; break
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode()
+            print("UYARI hikaye etiket reddi:", msg[:300])
+            if "user_tags" not in veri: print("HATA hikaye"); sys.exit(1)
+            try: kotu = json.loads(msg)["error"]["error_user_msg"].split(":", 1)[1]
+            except Exception: kotu = ""
+            kotu = {k.strip() for k in kotu.split(",") if k.strip()}
+            kalan = [t for t in json.loads(veri["user_tags"]) if t["username"] not in kotu]
+            if kotu and kalan and len(kalan) < len(json.loads(veri["user_tags"])):
+                veri["user_tags"] = json.dumps(kalan); print("cikarilan:", sorted(kotu))
+            else:
+                veri.pop("user_tags")
+    if not h:
+        veri.pop("user_tags", None); h = call("POST", f"/{UID}/media", veri)["id"]
     for _ in range(40):
         s = call("GET", f"/{h}?fields=status_code")["status_code"]
         if s == "FINISHED": break
