@@ -1,6 +1,6 @@
 # Gunluk Etki Faktoru karuseli: plan.json'da bugunun (Europe/Istanbul) gunu varsa yayinlar.
 # Gorseller: gunNNN/01.jpg..10.jpg, aciklama: gunNNN/altyazi.txt. Yayinlanan gun yayinlandi/gunNNN.txt ile isaretlenir.
-import datetime, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import datetime, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 TOK = os.environ["IG_TOKEN"]; UID = os.environ["IG_USER_ID"]
 REPO = os.environ.get("GITHUB_REPOSITORY", "umitcaninz/ardek-ig-tmp")
@@ -71,7 +71,7 @@ def hikaye():
 if os.path.exists(isaret):
     print("gun", gun, "zaten yayinlanmis:", open(isaret).read().strip())
     hikaye(); sys.exit(0)
-gorseller = sorted(f for f in os.listdir(klasor) if f.lower().endswith(".jpg"))
+gorseller = sorted(f for f in os.listdir(klasor) if re.fullmatch(r"\d\d\.jpg", f))
 if not 2 <= len(gorseller) <= 10:
     print("HATA gorsel sayisi", len(gorseller)); sys.exit(1)
 cap = open(f"{klasor}/altyazi.txt", encoding="utf-8").read().strip()
