@@ -1,0 +1,31 @@
+name: Gunluk Etki Faktoru paylasimi
+on:
+  schedule:
+    - cron: "0 7 * * *"   # 07:00 UTC = 10:00 Istanbul
+  workflow_dispatch:
+    inputs:
+      gun:
+        description: "Elle yayinlanacak gun (or. 002). Bos = bugunun plani"
+        required: false
+concurrency:
+  group: ig-yayin
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yayinla
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          GUN: ${{ inputs.gun }}
+        run: python3 yayinla.py
+      - name: Isareti kaydet
+        run: |
+          git config user.name "ardek-bot"
+          git config user.email "ardek-bot@users.noreply.github.com"
+          git add yayinlandi
+          git diff --cached --quiet || (git commit -m "yayinlandi isareti" && git push)
