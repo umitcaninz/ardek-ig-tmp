@@ -6,6 +6,11 @@ TOK = os.environ["IG_TOKEN"]; UID = os.environ["IG_USER_ID"]
 REPO = os.environ.get("GITHUB_REPOSITORY", "umitcaninz/ardek-ig-tmp")
 B = "https://graph.facebook.com/v27.0"
 
+def call_raise(method, path, data=None):
+    body = urllib.parse.urlencode(data).encode() if data else None
+    r = urllib.request.Request(B + path, data=body, method=method, headers={"Authorization": "Bearer " + TOK})
+    return json.load(urllib.request.urlopen(r, timeout=60))
+
 def call(method, path, data=None):
     body = urllib.parse.urlencode(data).encode() if data else None
     r = urllib.request.Request(B + path, data=body, method=method, headers={"Authorization": "Bearer " + TOK})
@@ -21,14 +26,43 @@ gun = zorla or next((p["gun"] for p in plan if p["tarih"] == bugun), None)
 if not gun:
     print("bugun", bugun, "planda yok, cikiliyor"); sys.exit(0)
 isaret = f"yayinlandi/gun{gun}.txt"
-if os.path.exists(isaret):
-    print("gun", gun, "zaten yayinlanmis:", open(isaret).read().strip()); sys.exit(0)
+hik_isaret = f"yayinlandi/gun{gun}_hikaye.txt"
 klasor = f"gun{gun}"
+sha = os.environ.get("GITHUB_SHA", "main")
+
+def hikaye():
+    yol = f"{klasor}/hikaye.jpg"
+    if os.path.exists(hik_isaret) or not os.path.exists(yol):
+        print("hikaye atlandi (yok ya da zaten atilmis)"); return
+    url = f"https://raw.githubusercontent.com/{REPO}/{sha}/{yol}"
+    veri = {"media_type": "STORIES", "image_url": url}
+    ej = f"{klasor}/hikaye_etiketler.json"
+    if os.path.exists(ej):
+        veri["user_tags"] = json.dumps([{"username": u} for u in json.load(open(ej))])
+    try:
+        h = call_raise("POST", f"/{UID}/media", veri)["id"]
+    except urllib.error.HTTPError as e:
+        print("UYARI etiketli hikaye reddedildi, etiketsiz deneniyor:", e.read().decode()[:300])
+        veri.pop("user_tags", None)
+        h = call("POST", f"/{UID}/media", veri)["id"]
+    for _ in range(40):
+        s = call("GET", f"/{h}?fields=status_code")["status_code"]
+        if s == "FINISHED": break
+        if s in ("ERROR", "EXPIRED"): print("HATA hikaye", s); sys.exit(1)
+        time.sleep(3)
+    else:
+        print("HATA hikaye bitmedi"); sys.exit(1)
+    p = call("POST", f"/{UID}/media_publish", {"creation_id": h})
+    print("HIKAYE YAYINLANDI gun", gun, p["id"])
+    open(hik_isaret, "w").write(p["id"] + "\n")
+
+if os.path.exists(isaret):
+    print("gun", gun, "zaten yayinlanmis:", open(isaret).read().strip())
+    hikaye(); sys.exit(0)
 gorseller = sorted(f for f in os.listdir(klasor) if f.lower().endswith(".jpg"))
 if not 2 <= len(gorseller) <= 10:
     print("HATA gorsel sayisi", len(gorseller)); sys.exit(1)
 cap = open(f"{klasor}/altyazi.txt", encoding="utf-8").read().strip()
-sha = os.environ.get("GITHUB_SHA", "main")
 kids = []
 for g in gorseller:
     url = f"https://raw.githubusercontent.com/{REPO}/{sha}/{klasor}/{g}"
@@ -55,3 +89,4 @@ m = call("GET", f"/{p['id']}?fields=permalink,timestamp")
 print("YAYINLANDI gun", gun, p["id"], m["permalink"], m["timestamp"])
 os.makedirs("yayinlandi", exist_ok=True)
 open(isaret, "w").write(f"{p['id']} {m['permalink']} {m['timestamp']}\n")
+hikaye()

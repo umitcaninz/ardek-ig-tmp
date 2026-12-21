@@ -24,6 +24,7 @@ jobs:
           GUN: ${{ inputs.gun }}
         run: python3 yayinla.py
       - name: Isareti kaydet
+        if: always()
         run: |
           git config user.name "ardek-bot"
           git config user.email "ardek-bot@users.noreply.github.com"
