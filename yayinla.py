@@ -31,11 +31,14 @@ klasor = f"gun{gun}"
 sha = os.environ.get("GITHUB_SHA", "main")
 
 def hikaye():
-    yol = f"{klasor}/hikaye.jpg"
+    yol = f"{klasor}/hikaye.mp4"
+    alan = "video_url"
+    if not os.path.exists(yol):
+        yol, alan = f"{klasor}/hikaye.jpg", "image_url"
     if os.path.exists(hik_isaret) or not os.path.exists(yol):
         print("hikaye atlandi (yok ya da zaten atilmis)"); return
     url = f"https://raw.githubusercontent.com/{REPO}/{sha}/{yol}"
-    veri = {"media_type": "STORIES", "image_url": url}
+    veri = {"media_type": "STORIES", alan: url}
     ej = f"{klasor}/hikaye_etiketler.json"
     if os.path.exists(ej):
         veri["user_tags"] = json.dumps([{"username": u} for u in json.load(open(ej))])
@@ -57,11 +60,11 @@ def hikaye():
                 veri.pop("user_tags")
     if not h:
         veri.pop("user_tags", None); h = call("POST", f"/{UID}/media", veri)["id"]
-    for _ in range(40):
+    for _ in range(100):
         s = call("GET", f"/{h}?fields=status_code")["status_code"]
         if s == "FINISHED": break
         if s in ("ERROR", "EXPIRED"): print("HATA hikaye", s); sys.exit(1)
-        time.sleep(3)
+        time.sleep(6)
     else:
         print("HATA hikaye bitmedi"); sys.exit(1)
     p = call("POST", f"/{UID}/media_publish", {"creation_id": h})
