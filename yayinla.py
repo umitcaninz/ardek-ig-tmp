@@ -25,6 +25,12 @@ plan = json.load(open("plan.json"))
 gun = zorla or next((p["gun"] for p in plan if p["tarih"] == bugun), None)
 if not gun:
     print("bugun", bugun, "planda yok, cikiliyor"); sys.exit(0)
+# Erken baslayan is (cron 06:40 UTC) tam 10:00:00 Istanbul'u bekler; gec baslarsa hemen yayinlar.
+if not zorla:
+    hedef = datetime.datetime.utcnow().replace(hour=7, minute=0, second=0, microsecond=0)
+    kalan = (hedef - datetime.datetime.utcnow()).total_seconds()
+    if 0 < kalan < 3 * 3600:
+        print("10:00'a", int(kalan), "sn bekleniyor", flush=True); time.sleep(kalan)
 isaret = f"yayinlandi/gun{gun}.txt"
 hik_isaret = f"yayinlandi/gun{gun}_hikaye.txt"
 klasor = f"gun{gun}"
